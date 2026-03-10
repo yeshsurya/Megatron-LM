@@ -1045,10 +1045,10 @@ class DynamicInferenceEngine(AbstractEngine):
                 if not request.generated_log_probs:
                     request.generated_log_probs = []
 
-                # For chunked prefill with materialize_only_last_token_logits, discard intermediate log probs
+                # For chunked prefill with skip_prompt_log_probs, discard intermediate log probs
                 if (
                     request_id == self.context.chunked_prefill_request_id
-                    and self.materialize_only_last_token_logits
+                    and request.sampling_params.skip_prompt_log_probs
                 ):
                     request.prompt_log_probs = []
                     request.generated_log_probs = []
@@ -1062,8 +1062,10 @@ class DynamicInferenceEngine(AbstractEngine):
                     # If skip_prompt_log_probs is True and we have multiple log probs (prefill),
                     # only process the last one (first generated token)
                     if request.sampling_params.skip_prompt_log_probs and len(request_log_probs) > 1:
-                        # Only append the last log prob (first generated token) to generated_log_probs
-                        request.generated_log_probs.append(request_log_probs[-1])
+                        # Chunked prefill never has generated tokens.
+                        if request_id != self.context.chunked_prefill_request_id:
+                            # Only append the last log prob (first generated token) to generated_log_probs
+                            request.generated_log_probs.append(request_log_probs[-1])
                     else:
                         # Vectorized approach: calculate split point and use list slicing
                         if not request.sampling_params.skip_prompt_log_probs:
